@@ -322,6 +322,9 @@ jobs:
           python3 -m pip install -r .setup/pip/system_requirements.txt
           python3 -m pip install coverage # Testing util.
 
+      - name: Run sample course unit tests
+        run: python3 -m unittest discover -s .setup/tests -v
+
       # Submitty utils install & unit testing, must be put before auto grader
       # testing as auto grader depends on submitty utils to function.
       - name: Run python_submitty_utils python unit tests

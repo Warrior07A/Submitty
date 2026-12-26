@@ -211,6 +211,7 @@ class Course_create_gradeables:
                             random_days = 1
                             if random.random() < 0.3:
                                 random_days = random.choice(range(-3, 2))
+                            previous_vcs_files = set()
                             for version in range(1, versions_to_submit+1):
                                 os.system("mkdir -p " + os.path.join(submission_path, str(version)))
                                 submitted = True
@@ -300,17 +301,14 @@ class Course_create_gradeables:
                                                 annotation_file_name = f"{str(encoded_path)}_{graders[i]}.json"
                                                 create_pdf_annotations(annotation_file_name, anon_dst, annotation_src, annotation_dst, graders[i])
                                 else:
+                                    vcs_sources = []
                                     if isinstance(gradeable.submissions, dict):
                                         for key in sorted(gradeable.submissions.keys()):
                                             os.system("mkdir -p " + os.path.join(submission_path, str(version), key))
                                             submission = random.choice(gradeable.submissions[key])
                                             src = os.path.join(gradeable.sample_path, submission)
-                                            # To mimic a 'checkout', the VCS gradeable files are cloned to the 'user_checkout_ folder
-                                            # They are also committed to the repository, so clicking regrade works. 
                                             if gradeable.is_repository:
-                                                repo_path = f"{self.semester}/{self.code}/{gradeable.id}/{user.id}"
-                                                commit_submission_to_repo(user.id, src, repo_path, gradeable.subdirectory)
-                                                mimic_checkout(repo_path, os.path.join(user_checkout_path, str(version)), gradeable.subdirectory)
+                                                vcs_sources.append(src)
                                             else:
                                                 create_gradeable_submission(src, dst)
                                     else:
@@ -321,15 +319,21 @@ class Course_create_gradeables:
                                             submissions = [submission]
                                         for submission in submissions:
                                             src = os.path.join(gradeable.sample_path, submission)
-                                            # To mimic a 'checkout', the VCS gradeable files are cloned to the 'user_checkout_ folder
-                                            # They are also committed to the repository, so clicking regrade works. 
                                             if gradeable.is_repository:
-                                                repo_path = f"{self.semester}/{self.code}/{gradeable.id}/{user.id}"
-                                                commit_submission_to_repo(user.id, src, repo_path, gradeable.subdirectory)
-                                                mimic_checkout(repo_path, os.path.join(user_checkout_path, str(version)), gradeable.subdirectory)
+                                                vcs_sources.append(src)
                                             else:
                                                 dst = os.path.join(submission_path, str(version))
                                                 create_gradeable_submission(src, dst)
+
+                                    # All parts of a version belong in the same commit and checkout.
+                                    if vcs_sources:
+                                        repo_path = f"{self.semester}/{self.code}/{gradeable.id}/{user.id}"
+                                        previous_vcs_files = commit_submission_to_repo(
+                                            user.id, vcs_sources, repo_path, gradeable.subdirectory, previous_vcs_files
+                                        )
+                                        mimic_checkout(
+                                            repo_path, os.path.join(user_checkout_path, str(version)), gradeable.subdirectory
+                                        )
                                 random_days -= 0.5
                             # submissions to vcs greadeable also have a ".submit.VCS_CHECKOUT"
                             if gradeable.is_repository:
